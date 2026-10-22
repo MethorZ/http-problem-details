@@ -5,7 +5,7 @@
 [![CI](https://github.com/MethorZ/http-problem-details/actions/workflows/ci.yml/badge.svg)](https://github.com/MethorZ/http-problem-details/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/MethorZ/http-problem-details/graph/badge.svg)](https://codecov.io/gh/MethorZ/http-problem-details)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%209-brightgreen.svg)](https://phpstan.org/)
-[![PHP Version](https://img.shields.io/badge/php-%5E8.2-blue)](https://php.net)
+[![PHP Version](https://img.shields.io/badge/php-~8.4.27%20%7C%7C%20~8.5.12-blue)](https://php.net)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 Production-ready error handling with RFC 7807 Problem Details, environment-aware formatting, automatic logging, and developer-friendly stack traces. Zero configuration, works out-of-the-box.
