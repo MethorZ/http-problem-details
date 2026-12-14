@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace MethorZ\ProblemDetails\Response;
 
+use MethorZ\ProblemDetails\Util\ExceptionStatusCode;
 use MethorZ\ProblemDetails\Util\HttpStatusText;
 use Psr\Http\Message\ResponseInterface;
 use Throwable;
 
 use function json_encode;
 
+use const JSON_INVALID_UTF8_SUBSTITUTE;
 use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
@@ -29,6 +31,11 @@ use const JSON_UNESCAPED_SLASHES;
 final readonly class ProblemDetails
 {
     /**
+     * Detail sent for 5xx responses when debug information is disabled
+     */
+    public const string GENERIC_SERVER_ERROR_DETAIL = 'An error occurred';
+
+    /**
      * @param array<string, mixed> $additional
      */
     private function __construct(
@@ -46,19 +53,21 @@ final readonly class ProblemDetails
         return new self($status, $title);
     }
 
+    /**
+     * Build Problem Details from an exception
+     *
+     * The status comes from getStatusCode() when present (values outside 400-599
+     * become 500). For 5xx statuses the exception message is replaced by
+     * GENERIC_SERVER_ERROR_DETAIL unless $includeTrace is true; 4xx messages are kept.
+     */
     public static function fromException(Throwable $exception, bool $includeTrace = false): self
     {
-        $status = 500;
-
-        if (method_exists($exception, 'getStatusCode')) {
-            $statusCode = $exception->getStatusCode();
-            $status = is_int($statusCode) ? $statusCode : 500;
-        }
+        $status = ExceptionStatusCode::fromThrowable($exception);
 
         $problem = new self(
             status: $status,
             title: HttpStatusText::get($status),
-            detail: $exception->getMessage(),
+            detail: self::detailFor($status, $exception->getMessage(), $includeTrace),
         );
 
         if ($includeTrace) {
@@ -68,6 +77,21 @@ final readonly class ProblemDetails
         }
 
         return $problem;
+    }
+
+    /**
+     * Exception message for 4xx statuses or when debug output is enabled,
+     * otherwise the generic server error detail
+     *
+     * @internal Shared with ErrorHandlerMiddleware
+     */
+    public static function detailFor(int $status, string $message, bool $exposeServerErrorMessage): string
+    {
+        if ($status >= 500 && !$exposeServerErrorMessage) {
+            return self::GENERIC_SERVER_ERROR_DETAIL;
+        }
+
+        return $message;
     }
 
     public function withType(string $type): self
@@ -155,7 +179,11 @@ final readonly class ProblemDetails
      */
     public function toJson(): string
     {
-        return json_encode($this->toArray(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        // Exception messages may carry invalid UTF-8; substitute instead of failing inside the error handler
+        return json_encode(
+            $this->toArray(),
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE,
+        );
     }
 
     /**

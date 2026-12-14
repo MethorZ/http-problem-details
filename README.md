@@ -5,7 +5,7 @@
 [![CI](https://github.com/MethorZ/http-problem-details/actions/workflows/ci.yml/badge.svg)](https://github.com/MethorZ/http-problem-details/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/MethorZ/http-problem-details/graph/badge.svg)](https://codecov.io/gh/MethorZ/http-problem-details)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%209-brightgreen.svg)](https://phpstan.org/)
-[![PHP Version](https://img.shields.io/badge/php-~8.4.27%20%7C%7C%20~8.5.12-blue)](https://php.net)
+[![PHP Version](https://img.shields.io/badge/php-~8.4.28%20%7C%7C%20~8.5.13%20%7C%7C%20~8.6.0-blue)](https://php.net)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 Production-ready error handling with RFC 7807 Problem Details, environment-aware formatting, automatic logging, and developer-friendly stack traces. Zero configuration, works out-of-the-box.
@@ -107,6 +107,17 @@ $middleware = new ErrorHandlerMiddleware(
 }
 ```
 
+The logged `request_uri` (absolute, scheme-less `//host/...` or relative `/path?query`) never contains credentials, fragments or query values: user info and fragment are removed and every query value is replaced by `REDACTED`. Keys of `key=value` pairs are kept; bare entries, empty keys and empty or `=`-padded values (`abc==`) are replaced whole, e.g. `/reset?token=REDACTED&page=REDACTED`. When the authority may hold a password with a raw `/`, `?`, `#` or `@` (user info or a colon in the authority and another `@` later in the URL, or a non-numeric port), everything after `//` is replaced: `mysql://root:pa/ss@db/app` and `mysql://root:12/34@db/app` log as `mysql://REDACTED`, and so does a harmless `https://host:8443/@user`. The text is split at every `scheme://`, so nested and adjacent URLs (`amqp://a,amqp://user:pw@b`, `/r/https://user:pw@b/`) are redacted each on their own; a URL that directly follows a query or fragment (`?next=https://...`) belongs to it and is dropped.
+
+Inside the exception message (log message and `exception_message`), only absolute URLs with a scheme (`scheme://...`) are redacted, with the same rules. The redactor errs toward removing too much; known limits:
+
+- Relative (`/reset?token=abc`) and scheme-less (`//user:pw@host/`) URLs inside the message are logged unchanged.
+- URLs with JSON-escaped slashes (`https:\/\/user:pw@host`, the `json_encode` default) are not redacted; encode with `JSON_UNESCAPED_SLASHES` if the message is logged.
+- A URL in the message ends at the first whitespace. A raw space in a query value or password cuts the URL short and the text after it is logged unchanged: `https://a.test/s?q=a b&token=abc` logs as `https://a.test/s?q=REDACTED b&token=abc`, and `mysql://root:pa ss@db/app` as `mysql://REDACTED ss@db/app`. If the part before the space is all digits it looks like a port and is kept: `mysql://root:1234 5@db/app` is logged unchanged.
+- A user name without password that contains a raw `/`, `?` or `#` is read as host and path: `https://to/ken@host/x` is logged unchanged.
+- Path segments are never redacted (`https://a.test/reset/abc123` is logged unchanged).
+- Quotes, apostrophes, angle brackets and backticks belong to the URL; at its end they count as punctuation. Punctuation after a query or fragment is dropped with it, so `{"url":"https://a.test/x?t=1","user":"bob"}` logs as `{"url":"https://a.test/x?t=REDACTED`.
+
 ### **Development vs Production Mode**
 
 ```php
@@ -192,6 +203,8 @@ $problem = ProblemDetails::fromException($exception, includeTrace: false);
 $problem = ProblemDetails::fromException($exception, includeTrace: true);
 ```
 
+For 5xx statuses, `fromException()` without `includeTrace: true` sets `detail` to `"An error occurred"` (`ProblemDetails::GENERIC_SERVER_ERROR_DETAIL`) instead of the exception message. 4xx messages are kept.
+
 ---
 
 ## 🔍 Environment-Aware Behavior
@@ -213,7 +226,8 @@ $problem = ProblemDetails::fromException($exception, includeTrace: true);
 **Response includes**:
 - ✅ HTTP status code
 - ✅ Generic title
-- ✅ Exception message (if safe)
+- ✅ Exception message for 4xx responses (make sure it is safe to show)
+- ✅ Generic `"An error occurred"` detail for 5xx responses (the exception message is only logged)
 - ❌ NO stack traces
 - ❌ NO file paths
 - ❌ NO internal details
@@ -228,6 +242,8 @@ $problem = ProblemDetails::fromException($exception, includeTrace: true);
 |----------------|-------------|-----------|
 | Client errors (4xx) | 400-499 | `warning` |
 | Server errors (5xx) | 500-599 | `error` |
+
+A status from `getStatusCode()` or `exceptionStatusMap` outside 400-599 or not an `int` (for example 200, 302, 0, 600 or `"404"`) is replaced by 500. A `getStatusCode()` that is not public, or that throws, is ignored (500).
 
 **Supported Status Codes**:
 ```
@@ -293,7 +309,7 @@ composer cs-check
 composer cs-fix
 ```
 
-**Test Coverage**: 21 tests, 59 assertions, 100% passing
+**Test Coverage**: 69 tests, 162 assertions, 100% passing
 
 ---
 
@@ -444,7 +460,10 @@ These packages work together seamlessly in PSR-15 applications.
 
 ### **Sensitive Data**
 - ✅ Production mode hides file paths and stack traces
-- ✅ Exception messages are still included (ensure they're safe!)
+- ✅ Production mode replaces 5xx exception messages with a generic detail
+- ✅ 4xx exception messages are still included (ensure they're safe!)
+- ✅ Logged request URIs have user info removed and query values redacted
+- ✅ Mezzio `ConfigProvider` enables development mode only for `'debug' => true` (boolean); strings such as `"false"` or `"true"` keep production mode
 - ✅ Logger context can be filtered/redacted
 - ❌ Don't include passwords, tokens, or PII in exception messages
 

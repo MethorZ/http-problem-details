@@ -6,6 +6,8 @@ namespace MethorZ\ProblemDetails\Tests\Unit\Response;
 
 use Nyholm\Psr7\Response;
 use MethorZ\ProblemDetails\Response\ProblemDetails;
+use MethorZ\ProblemDetails\Tests\Fixtures\StatusCodeException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ProblemDetailsTest extends TestCase
@@ -98,7 +100,58 @@ final class ProblemDetailsTest extends TestCase
 
         $this->assertSame(500, $array['status']);
         $this->assertSame('Internal Server Error', $array['title']);
-        $this->assertSame('Something went wrong', $array['detail']);
+        $this->assertSame(ProblemDetails::GENERIC_SERVER_ERROR_DETAIL, $array['detail']);
+    }
+
+    public function testCreatesFromExceptionIncludesServerErrorMessageWithTrace(): void
+    {
+        $exception = new \RuntimeException('Something went wrong');
+        $problem = ProblemDetails::fromException($exception, includeTrace: true);
+
+        $this->assertSame('Something went wrong', $problem->toArray()['detail']);
+    }
+
+    public function testCreatesFromExceptionKeepsClientErrorMessage(): void
+    {
+        $problem = ProblemDetails::fromException(new StatusCodeException('User 123 not found', 404));
+
+        $array = $problem->toArray();
+
+        $this->assertSame(404, $array['status']);
+        $this->assertSame('User 123 not found', $array['detail']);
+    }
+
+    #[DataProvider('outOfRangeStatusProvider')]
+    public function testCreatesFromExceptionReplacesOutOfRangeStatusWith500(int $status): void
+    {
+        $problem = ProblemDetails::fromException(new StatusCodeException('Odd status', $status));
+
+        $this->assertSame(500, $problem->getStatus());
+    }
+
+    /**
+     * @return iterable<string, array{int}>
+     */
+    public static function outOfRangeStatusProvider(): iterable
+    {
+        yield 'success' => [200];
+        yield 'below client range' => [399];
+        yield 'above server range' => [600];
+        yield 'zero' => [0];
+    }
+
+    /**
+     * @throws \JsonException
+     */
+    public function testToJsonSubstitutesInvalidUtf8(): void
+    {
+        $problem = ProblemDetails::create(400, 'Bad Request')
+            ->withDetail("Invalid \xB1\x31");
+
+        $decoded = json_decode($problem->toJson(), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertIsArray($decoded);
+        $this->assertSame("Invalid \u{FFFD}1", $decoded['detail']);
     }
 
     public function testCreatesFromExceptionWithTrace(): void

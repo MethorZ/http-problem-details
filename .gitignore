@@ -6,6 +6,9 @@ composer.lock
 .phpunit.cache/
 .phpunit.result.cache
 
+# PHP_CodeSniffer
+.phpcs-cache
+
 # IDE
 /.idea/
 /.vscode/
@@ -21,3 +24,4 @@ Thumbs.db
 coverage/
 .coverage/
 
+dev-local/

@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-14
+
+### Security
+- Production responses no longer expose 5xx exception messages: `ErrorHandlerMiddleware` (with `isDevelopment: false`) and `ProblemDetails::fromException()` (without `includeTrace: true`) send `"detail": "An error occurred"` (`ProblemDetails::GENERIC_SERVER_ERROR_DETAIL`). 4xx messages are unchanged. **Behaviour change:** clients that read 5xx `detail` now get the generic text; the message is still logged.
+- Mezzio `ConfigProvider` enables development mode (stack traces, file paths) only when `debug` is boolean `true`. Previously any truthy value, including the string `"false"`, enabled it. **Behaviour change:** `"true"`, `1` and similar values now keep production mode.
+- Absolute `scheme://` URLs inside logged exception messages (log message and `exception_message` context) are redacted with the same rules as `request_uri`. A URL ends at the first whitespace; quotes, apostrophes, angle brackets and backticks are part of it, and punctuation after a query or fragment is dropped. Relative and scheme-less (`//host`) URLs inside messages are not redacted, nor is text after a raw space in a URL (see README, "Logged Context").
+- Logged `request_uri` (absolute, scheme-less `//host` or relative) no longer contains query-string values, URI user info or the fragment: values are replaced by `REDACTED`, keys of `key=value` pairs are kept; bare entries, empty keys and empty or `=`-padded values (`abc==`) are replaced whole. If the authority may hold a password with a raw `/`, `?`, `#` or `@` (user info or a colon in the authority and a later `@`, or a non-numeric port), everything after `//` is replaced by `REDACTED`. Text is split at every `scheme://`, so nested and adjacent URLs are redacted each on their own; a URL directly after a query or fragment is dropped with it.
+
+### Fixed
+- An exception message with invalid UTF-8 no longer makes the error handler throw `JsonException`; invalid bytes are replaced by U+FFFD.
+- A status from `getStatusCode()` or from `exceptionStatusMap` / `problem_details.exception_map` that is outside 400-599 or not an `int` (for example 200, 302, 0, 600 or `"404"`) is replaced by 500, in the middleware and in `ProblemDetails::fromException()`. Previously such values produced a non-error response, a `TypeError` or an `InvalidArgumentException` from the response factory. **Behaviour change** for exceptions or map entries that used non-error statuses.
+- A non-public or throwing `getStatusCode()` no longer makes the error handler throw; the status falls back to 500.
+
+### Changed
+- PHP requirement raised to `~8.4.28 || ~8.5.13 || ~8.6.0` (8.4.28 and 8.5.13 are security releases). PHP 8.6 is now supported.
+- Updated development dependencies: phpunit/phpunit ^13.5, phpstan/phpstan ^2.4, slevomat/coding-standard ^8.32, squizlabs/php_codesniffer ^4.0.4, nyholm/psr7 ^1.8.2 (older releases emit PHP 8.4 deprecations).
+
 ## [1.1.0] - 2026-10-22
 
 ### Changed
@@ -30,5 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Comprehensive test suite
 - Complete documentation with examples
 
+[Unreleased]: https://github.com/methorz/http-problem-details/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/methorz/http-problem-details/releases/tag/v1.2.0
 [1.1.0]: https://github.com/methorz/http-problem-details/releases/tag/v1.1.0
 [1.0.0]: https://github.com/methorz/http-problem-details/releases/tag/v1.0.0

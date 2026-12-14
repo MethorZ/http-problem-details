@@ -16,7 +16,7 @@ use Psr\Log\LoggerInterface;
  * environment-aware configuration.
  *
  * Configuration keys:
- * - 'debug' (bool): Enable development mode with stack traces
+ * - 'debug' (bool): Enable development mode with stack traces; only boolean true enables it
  * - 'problem_details.exception_map' (array): Exception-to-status-code mapping
  */
 final class ConfigProvider
@@ -53,8 +53,8 @@ final class ConfigProvider
                     /** @var array<string, mixed> $config */
                     $config = $container->has('config') ? $container->get('config') : [];
 
-                    // Check if debug/development mode
-                    $isDevelopment = (bool) ($config['debug'] ?? false);
+                    // Development mode only for boolean true: a string such as "false" must not enable traces
+                    $isDevelopment = ($config['debug'] ?? false) === true;
 
                     // Custom exception to status code mapping
                     $problemDetailsConfig = $config['problem_details'] ?? [];

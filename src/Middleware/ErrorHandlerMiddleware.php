@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MethorZ\ProblemDetails\Middleware;
 
 use MethorZ\ProblemDetails\Response\ProblemDetails;
+use MethorZ\ProblemDetails\Util\ExceptionStatusCode;
 use MethorZ\ProblemDetails\Util\HttpStatusText;
+use MethorZ\ProblemDetails\Util\UrlRedactor;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -83,8 +85,9 @@ final readonly class ErrorHandlerMiddleware implements MiddlewareInterface
         $status = $this->determineStatusCode($exception);
 
         // Create Problem Details response with correct status
+        // 5xx messages may leak internals: send a generic detail unless in development mode
         $problem = ProblemDetails::create($status, HttpStatusText::get($status))
-            ->withDetail($exception->getMessage());
+            ->withDetail(ProblemDetails::detailFor($status, $exception->getMessage(), $this->isDevelopment));
 
         // Add trace if in development
         if ($this->isDevelopment) {
@@ -122,40 +125,42 @@ final readonly class ErrorHandlerMiddleware implements MiddlewareInterface
         $exceptionClass = get_class($exception);
 
         if (isset($this->exceptionStatusMap[$exceptionClass])) {
-            return $this->exceptionStatusMap[$exceptionClass];
+            // Config values are not type-checked at runtime: 600, "404" or 200 must not escape
+            return ExceptionStatusCode::normalize($this->exceptionStatusMap[$exceptionClass]);
         }
 
-        // Check if exception has getStatusCode method
-        if (method_exists($exception, 'getStatusCode')) {
-            $statusCode = $exception->getStatusCode();
-
-            return is_int($statusCode) ? $statusCode : 500;
-        }
-
-        // Default to 500
-        return 500;
+        // getStatusCode() if present, restricted to 400-599 (otherwise 500)
+        return ExceptionStatusCode::fromThrowable($exception);
     }
 
     /**
+     * Logs the exception with secrets removed from URLs
+     *
+     * The request URI and any URL inside the exception message lose user info,
+     * fragment and query values (see UrlRedactor): query strings often carry
+     * tokens, signatures or reset codes, and logs must not store them.
+     *
      * @throws \Psr\Log\InvalidArgumentException
      */
     private function logException(Throwable $exception, ServerRequestInterface $request): void
     {
         assert($this->logger !== null); // Called only when logger is not null
 
+        $message = UrlRedactor::redactUrlsInText($exception->getMessage());
+
         $context = [
             'exception_class' => get_class($exception),
-            'exception_message' => $exception->getMessage(),
+            'exception_message' => $message,
             'exception_code' => $exception->getCode(),
             'exception_file' => $exception->getFile(),
             'exception_line' => $exception->getLine(),
             'request_method' => $request->getMethod(),
-            'request_uri' => (string) $request->getUri(),
+            'request_uri' => UrlRedactor::redactUrl((string) $request->getUri()),
         ];
 
         $level = $this->determineLogLevel($exception);
 
-        $this->logger->log($level, 'Exception caught: ' . $exception->getMessage(), $context);
+        $this->logger->log($level, 'Exception caught: ' . $message, $context);
     }
 
     private function determineLogLevel(Throwable $exception): string

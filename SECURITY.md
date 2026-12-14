@@ -2,9 +2,18 @@
 
 ## Supported Versions
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 1.x     | :white_check_mark: |
+| Version  | Supported          |
+| -------- | ------------------ |
+| 1.2.x    | :white_check_mark: |
+| <= 1.1.0 | :x:                |
+
+## Security Fixes in 1.2.0
+
+Versions up to and including **1.1.0** are affected. Upgrade to **1.2.0**.
+
+- Production responses exposed 5xx exception messages (for example SQL errors or internal hosts) in `detail`. 1.2.0 sends `"An error occurred"` for 5xx unless development mode is on.
+- The Mezzio `ConfigProvider` enabled development mode (stack traces, file paths) for any truthy `debug` value, including the string `"false"`. 1.2.0 requires boolean `true`.
+- Logs stored query-string values (tokens, reset codes), URI user info and fragments of the request URI and of URLs in exception messages. 1.2.0 redacts them in the request URI and in absolute `scheme://` URLs inside exception messages. Relative and scheme-less (`//host`) URLs inside exception messages, text after a raw space in a URL, and path segments are not redacted; see "Logged Context" in the README for the exact limits.
 
 ## Reporting a Vulnerability
 
@@ -38,7 +47,7 @@ When using this package:
 
 - **Keep dependencies updated** - Run `composer update` regularly
 - **Use latest PHP version** - Security fixes are backported to supported versions only
-- **Use production mode** - Set `isDevelopment: false` in production to hide stack traces
+- **Use production mode** - Set `isDevelopment: false` in production to hide stack traces and 5xx exception messages
 - **Sanitize exception messages** - Don't include sensitive data in exception messages
 - **Review logged context** - Ensure logs don't contain passwords, tokens, or PII
 
