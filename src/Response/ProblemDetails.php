@@ -16,13 +16,13 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
 /**
- * RFC 7807 Problem Details response builder
+ * RFC 9457 Problem Details response builder
  *
- * Creates standardized error responses following RFC 7807 specification.
+ * Creates standardized error responses following RFC 9457 specification.
  *
  * Usage:
  * ```php
- * $problem = HttpProblem::create(404, 'User not found')
+ * $problem = ProblemDetails::create(404, 'User not found')
  *     ->withType('https://api.example.com/errors/user-not-found')
  *     ->withDetail('User with ID 123 does not exist')
  *     ->withInstance('/api/users/123');

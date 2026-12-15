@@ -17,13 +17,15 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use Throwable;
 
+use function error_log;
 use function get_class;
+use function sprintf;
 
 /**
- * PSR-15 error handling middleware with RFC 7807 Problem Details support
+ * PSR-15 error handling middleware with RFC 9457 Problem Details support
  *
  * Features:
- * - RFC 7807 compliant error responses
+ * - RFC 9457 compliant error responses
  * - Environment-aware formatting (dev vs production)
  * - Automatic exception logging
  * - Stack trace in development mode
@@ -72,13 +74,12 @@ final readonly class ErrorHandlerMiddleware implements MiddlewareInterface
      * @throws \JsonException
      * @throws \RuntimeException
      * @throws \InvalidArgumentException
-     * @throws \Psr\Log\InvalidArgumentException
      */
     private function handleException(Throwable $exception, ServerRequestInterface $request): ResponseInterface
     {
         // Log the exception
         if ($this->logger !== null) {
-            $this->logException($exception, $request);
+            $this->logException($this->logger, $exception, $request);
         }
 
         // Determine HTTP status code
@@ -140,12 +141,29 @@ final readonly class ErrorHandlerMiddleware implements MiddlewareInterface
      * fragment and query values (see UrlRedactor): query strings often carry
      * tokens, signatures or reset codes, and logs must not store them.
      *
+     * A logger that throws must not replace the error being handled, so a
+     * failure here is reported through error_log() (class name only, as the
+     * message of a logger failure may hold connection details) and the original
+     * exception still becomes the response.
+     */
+    private function logException(LoggerInterface $logger, Throwable $exception, ServerRequestInterface $request): void
+    {
+        try {
+            $this->writeLog($logger, $exception, $request);
+        } catch (Throwable $loggerFailure) {
+            error_log(sprintf(
+                'ErrorHandlerMiddleware: logger failed with %s while logging %s',
+                get_class($loggerFailure),
+                get_class($exception),
+            ));
+        }
+    }
+
+    /**
      * @throws \Psr\Log\InvalidArgumentException
      */
-    private function logException(Throwable $exception, ServerRequestInterface $request): void
+    private function writeLog(LoggerInterface $logger, Throwable $exception, ServerRequestInterface $request): void
     {
-        assert($this->logger !== null); // Called only when logger is not null
-
         $message = UrlRedactor::redactUrlsInText($exception->getMessage());
 
         $context = [
@@ -160,7 +178,7 @@ final readonly class ErrorHandlerMiddleware implements MiddlewareInterface
 
         $level = $this->determineLogLevel($exception);
 
-        $this->logger->log($level, 'Exception caught: ' . $message, $context);
+        $logger->log($level, 'Exception caught: ' . $message, $context);
     }
 
     private function determineLogLevel(Throwable $exception): string

@@ -109,7 +109,7 @@ Use clear, descriptive commit messages:
 Good examples:
 ```
 Add support for custom exception status mapping
-Fix RFC 7807 type URI generation
+Fix RFC 9457 type URI generation
 Update README with production configuration (#42)
 ```
 

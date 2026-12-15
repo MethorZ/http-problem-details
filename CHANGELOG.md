@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-15
+
+### Fixed
+- A logger that throws no longer masks the original error: `ErrorHandlerMiddleware` catches the failure, reports it through `error_log()` (class names only) and still returns the Problem Details response for the original exception. Previously the logger exception escaped from the error handler.
+- Docblock of `ProblemDetails` named the non-existent `HttpProblem::create()`.
+
+### Changed
+- `psr/http-factory` floor raised from `^1.0` to `^1.1`: 1.0.2 triggers three PHP 8.4 deprecations (implicitly nullable parameters in `UploadedFileFactoryInterface`) when dependencies are resolved to their lowest versions.
+- Documentation refers to RFC 9457, which obsoletes RFC 7807 (the `application/problem+json` format is unchanged); the `rfc-9457` keyword was added.
+- Internal: `assert()` replaced by an explicit logger parameter in `logException()`.
+- PHPStan: the baseline (33 test-only entries) and the wildcard ignore are gone; the checked-exception rule is ignored for `tests/` only (with justification in `phpstan.neon`), and the copy-pasted Symfony Validator setting is removed. CI runs the tests against lowest and highest dependencies and keys the Composer cache on `composer.json`. PHPUnit fails on deprecations, notices, warnings and risky tests (schema 13.5).
+
 ## [1.2.0] - 2026-12-14
 
 ### Security
@@ -47,7 +59,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Comprehensive test suite
 - Complete documentation with examples
 
-[Unreleased]: https://github.com/methorz/http-problem-details/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/methorz/http-problem-details/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/methorz/http-problem-details/releases/tag/v1.3.0
 [1.2.0]: https://github.com/methorz/http-problem-details/releases/tag/v1.2.0
 [1.1.0]: https://github.com/methorz/http-problem-details/releases/tag/v1.1.0
 [1.0.0]: https://github.com/methorz/http-problem-details/releases/tag/v1.0.0

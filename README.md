@@ -1,6 +1,6 @@
 # MethorZ Error Handler Middleware
 
-**Comprehensive error handling middleware for PSR-15 applications with RFC 7807 Problem Details support**
+**Comprehensive error handling middleware for PSR-15 applications with RFC 9457 Problem Details support**
 
 [![CI](https://github.com/MethorZ/http-problem-details/actions/workflows/ci.yml/badge.svg)](https://github.com/MethorZ/http-problem-details/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/MethorZ/http-problem-details/graph/badge.svg)](https://codecov.io/gh/MethorZ/http-problem-details)
@@ -8,13 +8,13 @@
 [![PHP Version](https://img.shields.io/badge/php-~8.4.28%20%7C%7C%20~8.5.13%20%7C%7C%20~8.6.0-blue)](https://php.net)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-Production-ready error handling with RFC 7807 Problem Details, environment-aware formatting, automatic logging, and developer-friendly stack traces. Zero configuration, works out-of-the-box.
+Production-ready error handling with RFC 9457 Problem Details, environment-aware formatting, automatic logging, and developer-friendly stack traces. Zero configuration, works out-of-the-box.
 
 ---
 
 ## ✨ Features
 
-- 📋 **RFC 7807 Compliance** - Standardized error responses (Problem Details)
+- 📋 **RFC 9457 Compliance** - Standardized error responses (Problem Details)
 - 🔍 **Environment-Aware** - Stack traces in dev, sanitized messages in production
 - 📝 **Automatic Logging** - PSR-3 logger integration with context
 - 🎯 **Custom Exception Mapping** - Map exceptions to HTTP status codes
@@ -118,6 +118,8 @@ Inside the exception message (log message and `exception_message`), only absolut
 - Path segments are never redacted (`https://a.test/reset/abc123` is logged unchanged).
 - Quotes, apostrophes, angle brackets and backticks belong to the URL; at its end they count as punctuation. Punctuation after a query or fragment is dropped with it, so `{"url":"https://a.test/x?t=1","user":"bob"}` logs as `{"url":"https://a.test/x?t=REDACTED`.
 
+A logger that throws (unreachable backend, full disk) never replaces the error being handled: the client still gets the Problem Details response for the original exception. The logger failure is reported through PHP's `error_log()` with the class names of both throwables only, because the message of a logger failure may contain connection details.
+
 ### **Development vs Production Mode**
 
 ```php
@@ -162,7 +164,7 @@ $middleware = new ErrorHandlerMiddleware(
 
 ---
 
-## 🎯 RFC 7807 Problem Details
+## 🎯 RFC 9457 Problem Details
 
 ### **Building Custom Problem Details**
 
@@ -309,7 +311,7 @@ composer cs-check
 composer cs-fix
 ```
 
-**Test Coverage**: 69 tests, 162 assertions, 100% passing
+**Test Coverage**: 109 tests, 212 assertions, 100% passing
 
 ---
 
@@ -325,7 +327,7 @@ $app->pipe(new ErrorHandlerMiddleware(
     isDevelopment: $_ENV['APP_ENV'] === 'development'
 ));
 
-// All uncaught exceptions become RFC 7807 responses
+// All uncaught exceptions become RFC 9457 responses
 ```
 
 ### **2. Custom Application Exceptions**
@@ -359,7 +361,7 @@ throw new ValidationException('Email is required');
 
 ### **4. Microservices Error Consistency**
 
-All services return the same RFC 7807 format:
+All services return the same RFC 9457 format:
 ```json
 {
   "type": "about:blank",
@@ -417,7 +419,7 @@ $app->add(new ErrorHandlerMiddleware(
 
 ## 📚 Resources
 
-- [RFC 7807: Problem Details for HTTP APIs](https://tools.ietf.org/html/rfc7807)
+- [RFC 9457: Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457) (obsoletes RFC 9457)
 - [PSR-3: Logger Interface](https://www.php-fig.org/psr/psr-3/)
 - [PSR-15: HTTP Server Middleware](https://www.php-fig.org/psr/psr-15/)
 
@@ -430,7 +432,7 @@ This package is part of the MethorZ HTTP middleware ecosystem:
 | Package | Description |
 |---------|-------------|
 | **[methorz/http-dto](https://github.com/methorz/http-dto)** | Automatic HTTP ↔ DTO conversion with validation |
-| **[methorz/http-problem-details](https://github.com/methorz/http-problem-details)** | RFC 7807 error handling (this package) |
+| **[methorz/http-problem-details](https://github.com/methorz/http-problem-details)** | RFC 9457 error handling (this package) |
 | **[methorz/http-cache-middleware](https://github.com/methorz/http-cache-middleware)** | HTTP caching with ETag support |
 | **[methorz/http-request-logger](https://github.com/methorz/http-request-logger)** | Structured logging with request tracking |
 | **[methorz/openapi-generator](https://github.com/methorz/openapi-generator)** | Automatic OpenAPI spec generation |

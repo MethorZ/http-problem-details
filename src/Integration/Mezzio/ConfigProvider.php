@@ -10,7 +10,7 @@ use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Log\LoggerInterface;
 
 /**
- * Mezzio integration ConfigProvider for RFC 7807 Problem Details
+ * Mezzio integration ConfigProvider for RFC 9457 Problem Details
  *
  * Provides automatic registration of ErrorHandlerMiddleware with
  * environment-aware configuration.

@@ -8,7 +8,7 @@ namespace MethorZ\ProblemDetails\Util;
  * Utility for converting HTTP status codes to standard reason phrases
  *
  * Provides human-readable text for HTTP status codes according to
- * RFC 7231 and common HTTP status codes.
+ * RFC 9110 and common HTTP status codes.
  */
 final class HttpStatusText
 {

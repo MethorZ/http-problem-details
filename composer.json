@@ -1,6 +1,6 @@
 {
     "name": "methorz/http-problem-details",
-    "description": "PSR-15 error handling middleware with RFC 7807 Problem Details support",
+    "description": "PSR-15 error handling middleware with RFC 9457 Problem Details support",
     "type": "library",
     "license": "MIT",
     "keywords": [
@@ -10,7 +10,8 @@
         "middleware",
         "problem-details",
         "psr-15",
-        "rfc-7807"
+        "rfc-7807",
+        "rfc-9457"
     ],
     "authors": [
         {
@@ -21,7 +22,7 @@
     "require": {
         "php": "~8.4.28 || ~8.5.13 || ~8.6.0",
         "psr/container": "^2.0",
-        "psr/http-factory": "^1.0",
+        "psr/http-factory": "^1.1",
         "psr/http-message": "^1.0 || ^2.0",
         "psr/http-server-handler": "^1.0",
         "psr/http-server-middleware": "^1.0",

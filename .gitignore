@@ -10,7 +10,7 @@ composer.lock
 .phpcs-cache
 
 # IDE
-/.idea/
+.idea/
 /.vscode/
 *.swp
 *.swo
@@ -25,3 +25,4 @@ coverage/
 .coverage/
 
 dev-local/
+.env

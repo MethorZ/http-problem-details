@@ -86,6 +86,61 @@ final class ErrorHandlerMiddlewareTest extends TestCase
         $middleware->process($request, $handler);
     }
 
+    public function testThrowingLoggerDoesNotMaskOriginalError(): void
+    {
+        $logFile = tempnam(sys_get_temp_dir(), 'problem-details-log');
+        $this->assertIsString($logFile);
+        $previousErrorLog = ini_set('error_log', $logFile);
+
+        try {
+            $logger = $this->createMock(LoggerInterface::class);
+            $logger->expects($this->once())
+                ->method('log')
+                ->willThrowException(new \RuntimeException('Log backend unreachable: secret-dsn'));
+
+            $middleware = new ErrorHandlerMiddleware(new Psr17Factory(), $logger);
+            $handler = $this->createThrowingHandler(new \DomainException('Original failure'));
+
+            $result = $middleware->process(new ServerRequest('GET', '/test'), $handler);
+
+            $this->assertSame(500, $result->getStatusCode());
+            $this->assertSame('application/problem+json', $result->getHeaderLine('Content-Type'));
+            $fallback = (string) file_get_contents($logFile);
+            $this->assertStringContainsString('RuntimeException', $fallback);
+            $this->assertStringNotContainsString('secret-dsn', $fallback);
+        } finally {
+            ini_set('error_log', $previousErrorLog === false ? '' : $previousErrorLog);
+            unlink($logFile);
+        }
+    }
+
+    public function testThrowingLoggerKeepsOriginalClientErrorStatus(): void
+    {
+        $logFile = tempnam(sys_get_temp_dir(), 'problem-details-log');
+        $this->assertIsString($logFile);
+        $previousErrorLog = ini_set('error_log', $logFile);
+
+        try {
+            $logger = $this->createStub(LoggerInterface::class);
+            $logger->method('log')->willThrowException(new \TypeError('logger broke'));
+
+            $middleware = new ErrorHandlerMiddleware(
+                new Psr17Factory(),
+                $logger,
+                exceptionStatusMap: [\InvalidArgumentException::class => 422],
+            );
+            $handler = $this->createThrowingHandler(new \InvalidArgumentException('Bad input'));
+
+            $result = $middleware->process(new ServerRequest('POST', '/test'), $handler);
+
+            $this->assertSame(422, $result->getStatusCode());
+            $this->assertSame('Bad input', $this->decode((string) $result->getBody())['detail']);
+        } finally {
+            ini_set('error_log', $previousErrorLog === false ? '' : $previousErrorLog);
+            unlink($logFile);
+        }
+    }
+
     public function testDevelopmentModeIncludesStackTrace(): void
     {
         $middleware = new ErrorHandlerMiddleware(
