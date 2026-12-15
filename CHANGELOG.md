@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-15
+
+### Changed
+
+- Copyright holder in LICENSE is now MethorZ.
+
 ## [1.3.0] - 2026-12-15
 
 ### Fixed
@@ -59,7 +65,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Comprehensive test suite
 - Complete documentation with examples
 
-[Unreleased]: https://github.com/methorz/http-problem-details/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/methorz/http-problem-details/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/methorz/http-problem-details/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/methorz/http-problem-details/releases/tag/v1.3.0
 [1.2.0]: https://github.com/methorz/http-problem-details/releases/tag/v1.2.0
 [1.1.0]: https://github.com/methorz/http-problem-details/releases/tag/v1.1.0
